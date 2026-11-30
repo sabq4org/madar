@@ -11,6 +11,12 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  // X API reads are billed per post; keep this off until the owner approves the cost.
+  ENABLE_X_INGESTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  X_BEARER_TOKEN: z.string().min(20).optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
   WORKER_POLL_SECONDS: z.coerce.number().int().min(5).max(3600).default(30),
 });

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { articles } from '@/lib/api';
+import { articles, kindLabel, sources, validSourceId } from '@/lib/api';
 export const dynamic = 'force-dynamic';
 function date(value: string | null) {
   if (!value) return 'وقت النشر غير متاح';
@@ -12,8 +12,16 @@ function date(value: string | null) {
         timeZone: 'Asia/Riyadh',
       }).format(d);
 }
-export default async function Home() {
-  const result = await articles();
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sourceId = validSourceId((await searchParams).source);
+  const [result, sourceList] = await Promise.all([articles(sourceId), sources()]);
+  const activeSources = (sourceList.data?.data ?? []).filter(
+    (s) => s.enabled && s.rightsStatus === 'approved',
+  );
   return (
     <main className="shell">
       <header className="topbar">
@@ -35,6 +43,23 @@ export default async function Home() {
         <h2 className="section-title" id="articles-heading">
           آخر المواد
         </h2>
+        {activeSources.length > 1 && (
+          <nav aria-label="تصفية حسب المصدر" className="filters">
+            <Link aria-current={sourceId ? undefined : 'page'} className="chip" href="/">
+              كل المصادر
+            </Link>
+            {activeSources.map((s) => (
+              <Link
+                aria-current={sourceId === s.id ? 'page' : undefined}
+                className="chip"
+                href={`/?source=${encodeURIComponent(s.id)}`}
+                key={s.id}
+              >
+                {s.name}
+              </Link>
+            ))}
+          </nav>
+        )}
         {result.error ? (
           <div className="state">
             <strong>تعذّر الاتصال بخدمة المقالات</strong>أعد تحميل الصفحة بعد قليل.
@@ -49,6 +74,9 @@ export default async function Home() {
                 {item.excerpt && <p className="excerpt">{item.excerpt}</p>}
                 <div className="meta">
                   <span>{item.sourceName}</span>
+                  {item.sourceKind !== 'fixture' && (
+                    <span className="kind">{kindLabel[item.sourceKind] ?? item.sourceKind}</span>
+                  )}
                   <span>{date(item.publishedAt)}</span>
                   <span>رُصدت {date(item.firstSeenAt)}</span>
                   {item.isDemo && <span className="demo">تجريبي</span>}

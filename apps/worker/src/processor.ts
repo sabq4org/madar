@@ -1,12 +1,21 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { getSource, type Pool, recordCollection, recordFailure } from '@madar/db';
-import { collectFeed, FeedCollectionError } from '@madar/ingestion';
+import { type CollectOptions, collectFeed, FeedCollectionError } from '@madar/ingestion';
 
 export async function processSource(
   pool: Pool,
   sourceId: string,
-  options: { networkEnabled: boolean; production: boolean; fixtureXml?: string },
+  options: {
+    networkEnabled: boolean;
+    production: boolean;
+    fixtureXml?: string;
+    xEnabled?: boolean;
+    xBearerToken?: string;
+    /** Test seam for the HTTPS layer; production callers omit it. */
+    request?: CollectOptions['request'];
+    lookup?: CollectOptions['lookup'];
+  },
 ) {
   const source = await getSource(pool, sourceId);
   if (!source) throw new Error('SOURCE_NOT_FOUND');
@@ -20,6 +29,10 @@ export async function processSource(
         : undefined;
     const result = await collectFeed(source, {
       networkEnabled: options.networkEnabled,
+      xEnabled: options.xEnabled,
+      xBearerToken: options.xBearerToken,
+      request: options.request,
+      lookup: options.lookup,
       fixtureXml,
     });
     return await recordCollection(pool, sourceId, result, startedAt);

@@ -22,10 +22,18 @@ async function get<T>(path: string): Promise<{ data: T | null; error: boolean }>
     clearTimeout(timer);
   }
 }
-export const articles = () => get<ArticleListResponse>('/v1/articles?limit=20');
+export const articles = (sourceId?: string) =>
+  get<ArticleListResponse>(
+    `/v1/articles?limit=30${sourceId ? `&source=${encodeURIComponent(sourceId)}` : ''}`,
+  );
 export const sources = () => get<SourceListResponse>('/v1/sources');
 export const article = (id: string) =>
   get<ArticleDetailResponse>(`/v1/articles/${encodeURIComponent(id)}`);
+
+export const kindLabel: Record<string, string> = { rss: 'RSS', x: 'إكس', fixture: 'تجريبي' };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const validSourceId = (value: unknown): string | undefined =>
+  typeof value === 'string' && UUID.test(value) ? value : undefined;
 
 export function externalHref(value: string): string | null {
   try {

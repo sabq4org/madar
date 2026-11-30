@@ -1,0 +1,22 @@
+[
+  {
+    "name": "اسم الوسيلة (RSS)",
+    "homepageUrl": "https://news.example.com",
+    "feedUrl": "https://news.example.com/rss.xml",
+    "allowedHosts": ["news.example.com"],
+    "enabled": false,
+    "rightsStatus": "pending",
+    "contentPolicy": "metadata_only",
+    "pollIntervalSeconds": 300
+  },
+  {
+    "kind": "x",
+    "name": "اسم الوسيلة (إكس)",
+    "xUsername": "ExampleOutlet",
+    "homepageUrl": "https://news.example.com",
+    "enabled": false,
+    "rightsStatus": "pending",
+    "contentPolicy": "metadata_only",
+    "pollIntervalSeconds": 900
+  }
+]
