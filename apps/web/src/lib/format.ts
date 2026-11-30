@@ -28,6 +28,12 @@ export function fullDate(value: string | null | undefined): string {
 const dayKey = (d: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: TZ, dateStyle: 'short' }).format(d);
 
+/** Sortable Riyadh calendar day ("2026-11-30"), or "" when the date is missing. */
+export function riyadhDay(value: string | null | undefined): string {
+  const d = valid(value);
+  return d ? dayKey(d) : '';
+}
+
 /** Day heading for grouping: اليوم / أمس / weekday + date. */
 export function dayLabel(value: string | null | undefined, now = new Date()): string {
   const d = valid(value);

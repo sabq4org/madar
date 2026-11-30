@@ -1,8 +1,9 @@
 import type { ArticleDto } from '@madar/contracts';
 import Link from 'next/link';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import { articles, kindLabel, sources, validSourceId } from '@/lib/api';
-import { ago, clock, dayLabel } from '@/lib/format';
+import { ago, clock, dayLabel, riyadhDay } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,17 +34,27 @@ export default async function Home({
   const items = result.data?.data ?? [];
   const [lead, ...rest] = items;
   const now = new Date();
-  const groups: { label: string; items: ArticleDto[] }[] = [];
+  // Bucket by Riyadh day so each day appears once even when publication dates
+  // arrive out of order; newest day first, API order kept inside a day.
+  const buckets = new Map<string, ArticleDto[]>();
   for (const item of rest) {
-    const label = dayLabel(when(item), now);
-    const last = groups.at(-1);
-    if (last?.label === label) last.items.push(item);
-    else groups.push({ label, items: [item] });
+    const key = riyadhDay(when(item));
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(item);
+    else buckets.set(key, [item]);
   }
+  const groups = [...buckets.entries()]
+    .sort(([a], [b]) => (a === b ? 0 : a === '' ? 1 : b === '' ? -1 : a < b ? 1 : -1))
+    .map(([key, list]) => ({
+      key,
+      label: dayLabel(when(list[0] as ArticleDto), now),
+      items: list,
+    }));
   const activeName = activeSources.find((s) => s.id === sourceId)?.name;
 
   return (
     <>
+      <AutoRefresh seconds={300} />
       <SiteHeader current="news" />
       <main className="page">
         <section className="hero" aria-labelledby="hero-title">
@@ -114,7 +125,7 @@ export default async function Home({
             </article>
 
             {groups.map((group) => (
-              <section className="day" key={group.label} aria-label={group.label}>
+              <section className="day" key={group.key || 'undated'} aria-label={group.label}>
                 <h2 className="day-title">
                   <span>{group.label}</span>
                 </h2>
