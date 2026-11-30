@@ -781,32 +781,3 @@ p {
     gap: 6px;
   }
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 18px;
-}
-.chip {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 13px;
-  color: var(--ink);
-  text-decoration: none;
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-}
-.chip[aria-current="page"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-.kind {
-  font-size: 11px;
-  color: var(--blue);
-  background: #eef3ff;
-  border-radius: 4px;
-  padding: 1px 7px;
-}
