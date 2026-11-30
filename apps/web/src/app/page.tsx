@@ -1,17 +1,25 @@
+import type { ArticleDto } from '@madar/contracts';
 import Link from 'next/link';
+import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import { articles, kindLabel, sources, validSourceId } from '@/lib/api';
+import { ago, clock, dayLabel } from '@/lib/format';
+
 export const dynamic = 'force-dynamic';
-function date(value: string | null) {
-  if (!value) return 'وقت النشر غير متاح';
-  const d = new Date(value);
-  return Number.isNaN(d.valueOf())
-    ? 'وقت النشر غير متاح'
-    : new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Riyadh',
-      }).format(d);
+
+const when = (a: ArticleDto) => a.publishedAt ?? a.firstSeenAt;
+
+function SourceTag({ item }: { item: ArticleDto }) {
+  return (
+    <span className="source-tag">
+      {item.sourceName}
+      {item.sourceKind !== 'fixture' && (
+        <span className="kind-tag">{kindLabel[item.sourceKind] ?? item.sourceKind}</span>
+      )}
+      {item.isDemo && <span className="demo-tag">تجريبي</span>}
+    </span>
+  );
 }
+
 export default async function Home({
   searchParams,
 }: {
@@ -22,27 +30,47 @@ export default async function Home({
   const activeSources = (sourceList.data?.data ?? []).filter(
     (s) => s.enabled && s.rightsStatus === 'approved',
   );
+  const items = result.data?.data ?? [];
+  const [lead, ...rest] = items;
+  const now = new Date();
+  const groups: { label: string; items: ArticleDto[] }[] = [];
+  for (const item of rest) {
+    const label = dayLabel(when(item), now);
+    const last = groups.at(-1);
+    if (last?.label === label) last.items.push(item);
+    else groups.push({ label, items: [item] });
+  }
+  const activeName = activeSources.find((s) => s.id === sourceId)?.name;
+
   return (
-    <main className="shell">
-      <header className="topbar">
-        <Link className="brand" href="/">
-          مدار
-        </Link>
-        <nav className="nav">
-          <Link aria-current="page" href="/">
-            آخر المواد
-          </Link>
-          <Link href="/sources">المصادر</Link>
-        </nav>
-      </header>
-      <section className="intro">
-        <h1>المواد المنشورة، من مصادرها</h1>
-        <p>تصفّح ما رُصد من مواد، وارجع إلى مصدر كل مادة.</p>
-      </section>
-      <section aria-labelledby="articles-heading">
-        <h2 className="section-title" id="articles-heading">
-          آخر المواد
-        </h2>
+    <>
+      <SiteHeader current="news" />
+      <main className="page">
+        <section className="hero" aria-labelledby="hero-title">
+          <div>
+            <p className="eyebrow">
+              <span className="live-dot" aria-hidden="true" />
+              رصد مباشر · يتجدد كل 5 دقائق
+            </p>
+            <h1 id="hero-title">{activeName ? `آخر أخبار ${activeName}` : 'آخر الأخبار'}</h1>
+            <p className="hero-sub">
+              أخبار تُرصد من مصادرها المعتمدة، وكل خبر يعيدك إلى مصدره الأصلي.
+            </p>
+          </div>
+          {lead && (
+            <dl className="hero-stats">
+              <div>
+                <dt>آخر رصد</dt>
+                <dd>{ago(lead.firstSeenAt, now)}</dd>
+              </div>
+              <div>
+                <dt>المصادر</dt>
+                <dd>{activeSources.length || '—'}</dd>
+              </div>
+            </dl>
+          )}
+        </section>
+
         {activeSources.length > 1 && (
           <nav aria-label="تصفية حسب المصدر" className="filters">
             <Link aria-current={sourceId ? undefined : 'page'} className="chip" href="/">
@@ -60,40 +88,60 @@ export default async function Home({
             ))}
           </nav>
         )}
+
         {result.error ? (
-          <div className="state">
-            <strong>تعذّر الاتصال بخدمة المقالات</strong>أعد تحميل الصفحة بعد قليل.
+          <div className="state" role="status">
+            <strong>تعذّر الاتصال بخدمة الأخبار</strong>
+            <span>أعد تحميل الصفحة بعد قليل.</span>
           </div>
-        ) : result.data?.data.length ? (
-          <div className="article-list">
-            {result.data.data.map((item) => (
-              <article className="article" key={item.id}>
-                <h2>
-                  <Link href={`/articles/${encodeURIComponent(item.id)}`}>{item.title}</Link>
-                </h2>
-                {item.excerpt && <p className="excerpt">{item.excerpt}</p>}
-                <div className="meta">
-                  <span>{item.sourceName}</span>
-                  {item.sourceKind !== 'fixture' && (
-                    <span className="kind">{kindLabel[item.sourceKind] ?? item.sourceKind}</span>
-                  )}
-                  <span>{date(item.publishedAt)}</span>
-                  <span>رُصدت {date(item.firstSeenAt)}</span>
-                  {item.isDemo && <span className="demo">تجريبي</span>}
-                </div>
-              </article>
-            ))}
+        ) : !lead ? (
+          <div className="state" role="status">
+            <strong>لا توجد أخبار بعد</strong>
+            <span>ستظهر هنا الأخبار فور رصدها من المصادر المفعّلة.</span>
           </div>
         ) : (
-          <div className="state">
-            <strong>لا توجد مواد لعرضها</strong>ستظهر هنا المواد التي ترجعها خدمة مدار.
-          </div>
+          <>
+            <article className="lead">
+              <div className="lead-meta">
+                <span className="badge">الأحدث</span>
+                <SourceTag item={lead} />
+                <time dateTime={when(lead)}>{ago(when(lead), now)}</time>
+              </div>
+              <h2>
+                <Link href={`/articles/${encodeURIComponent(lead.id)}`}>{lead.title}</Link>
+              </h2>
+              {lead.excerpt && <p className="lead-excerpt">{lead.excerpt}</p>}
+            </article>
+
+            {groups.map((group) => (
+              <section className="day" key={group.label} aria-label={group.label}>
+                <h2 className="day-title">
+                  <span>{group.label}</span>
+                </h2>
+                <ol className="stream">
+                  {group.items.map((item) => (
+                    <li className="row" key={item.id}>
+                      <time className="row-time" dateTime={when(item)}>
+                        {clock(when(item))}
+                      </time>
+                      <div className="row-body">
+                        <h3>
+                          <Link href={`/articles/${encodeURIComponent(item.id)}`}>
+                            {item.title}
+                          </Link>
+                        </h3>
+                        {item.excerpt && <p className="row-excerpt">{item.excerpt}</p>}
+                        <SourceTag item={item} />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </>
         )}
-      </section>
-      <footer className="footer">
-        <span>مدار يعرض ما توفره المصادر؛ لا يعني الرصد التحقق من صحة الخبر.</span>
-        <Link href="/prototype.html">النموذج البصري السابق · مرجع</Link>
-      </footer>
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

@@ -1,103 +1,106 @@
 import Link from 'next/link';
 import { ExternalLink } from '@/components/external-link';
-import { article } from '@/lib/api';
+import { SiteFooter, SiteHeader } from '@/components/site-chrome';
+import { article, kindLabel } from '@/lib/api';
+import { ago, fullDate } from '@/lib/format';
+
 export const dynamic = 'force-dynamic';
-function date(value: string | null) {
-  if (!value) return 'غير متاح';
-  const d = new Date(value);
-  return Number.isNaN(d.valueOf())
-    ? 'غير متاح'
-    : new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Riyadh',
-      }).format(d);
-}
+
 export default async function ArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const result = await article(id);
+  const item = result.data?.data;
+  const revisions = result.data?.revisions ?? [];
+  const now = new Date();
+
   return (
-    <main className="shell">
-      <header className="topbar">
-        <Link className="brand" href="/">
-          مدار
+    <>
+      <SiteHeader />
+      <main className="page page-narrow">
+        <Link className="back" href="/">
+          <span aria-hidden="true">→</span> العودة إلى آخر الأخبار
         </Link>
-        <nav className="nav">
-          <Link href="/">آخر المواد</Link>
-          <Link href="/sources">المصادر</Link>
-        </nav>
-      </header>
-      {result.error ? (
-        <>
-          <Link className="back" href="/">
-            العودة إلى المواد
-          </Link>
-          <div className="state">
-            <strong>تعذّر تحميل المادة</strong>حاول تحميل المادة مجددًا بعد قليل.
+
+        {result.error ? (
+          <div className="state" role="status">
+            <strong>تعذّر تحميل الخبر</strong>
+            <span>حاول مجددًا بعد قليل.</span>
           </div>
-        </>
-      ) : !result.data ? (
-        <>
-          <Link className="back" href="/">
-            العودة إلى المواد
-          </Link>
-          <div className="state">
-            <strong>المادة غير موجودة</strong>قد تكون أزيلت أو لم يعد المعرّف متاحًا.
+        ) : !item ? (
+          <div className="state" role="status">
+            <strong>الخبر غير موجود</strong>
+            <span>قد يكون أزيل أو لم يعد المعرّف متاحًا.</span>
           </div>
-        </>
-      ) : (
-        <>
-          <Link className="back" href="/">
-            العودة إلى المواد
-          </Link>
-          <article className="detail">
-            <h1>{result.data.data.title}</h1>
-            <div className="meta">
-              <span>{result.data.data.sourceName}</span>
-              <span>{date(result.data.data.publishedAt)}</span>
-              {result.data.data.isDemo && <span className="demo">تجريبي</span>}
+        ) : (
+          <article className="story">
+            <div className="lead-meta">
+              <span className="source-tag">
+                {item.sourceName}
+                {item.sourceKind !== 'fixture' && (
+                  <span className="kind-tag">{kindLabel[item.sourceKind] ?? item.sourceKind}</span>
+                )}
+                {item.isDemo && <span className="demo-tag">تجريبي</span>}
+              </span>
+              <time dateTime={item.publishedAt ?? item.firstSeenAt}>
+                {ago(item.publishedAt ?? item.firstSeenAt, now)}
+              </time>
             </div>
-            {result.data.data.excerpt && <p className="excerpt">{result.data.data.excerpt}</p>}
-            <div className="meta">
-              <span>أول رصد: {date(result.data.data.firstSeenAt)}</span>
-              <span>آخر رصد: {date(result.data.data.lastSeenAt)}</span>
-            </div>
-            <section className="detail-section">
-              <h2 className="section-title">سجل النسخ</h2>
-              {result.data.revisions.length ? (
-                <div className="article-list">
-                  {result.data.revisions.map((rev) => (
-                    <div className="revision" key={rev.id}>
-                      <h3>{rev.title}</h3>
-                      <p>{rev.excerpt || 'لا يوجد مقتطف لهذه النسخة.'}</p>
-                      <div className="meta">رُصدت {date(rev.observedAt)}</div>
-                    </div>
-                  ))}
-                </div>
+            <h1 className="story-title">{item.title}</h1>
+            {item.excerpt && <p className="story-excerpt">{item.excerpt}</p>}
+
+            <div className="story-cta">
+              {item.isDemo ? (
+                <span className="muted">رابط المصدر غير متاح للمادة التجريبية.</span>
               ) : (
-                <div className="state">لا تتوفر نسخ مسجلة لهذه المادة.</div>
+                <ExternalLink href={item.canonicalUrl}>
+                  اقرأ الخبر كاملًا في {item.sourceName}
+                </ExternalLink>
+              )}
+            </div>
+
+            <dl className="facts">
+              <div>
+                <dt>نُشر في المصدر</dt>
+                <dd>{fullDate(item.publishedAt)}</dd>
+              </div>
+              <div>
+                <dt>أول رصد في مدار</dt>
+                <dd>{fullDate(item.firstSeenAt)}</dd>
+              </div>
+              <div>
+                <dt>آخر رصد</dt>
+                <dd>{fullDate(item.lastSeenAt)}</dd>
+              </div>
+            </dl>
+
+            <section className="timeline-section" aria-labelledby="revisions-title">
+              <h2 className="day-title" id="revisions-title">
+                <span>سجل النسخ</span>
+              </h2>
+              {revisions.length ? (
+                <ol className="timeline">
+                  {revisions.map((rev, index) => (
+                    <li key={rev.id}>
+                      <span className="timeline-dot" aria-hidden="true" />
+                      <div>
+                        <p className="timeline-when">
+                          {index === 0 ? 'أحدث نسخة' : `نسخة ${revisions.length - index}`} ·{' '}
+                          {fullDate(rev.observedAt)}
+                        </p>
+                        <h3>{rev.title}</h3>
+                        {rev.excerpt && <p className="row-excerpt">{rev.excerpt}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="muted">لا تتوفر نسخ مسجلة لهذا الخبر.</p>
               )}
             </section>
-            <div className="source-row">
-              <div className="meta">
-                <span>المصدر: {result.data.data.sourceName}</span>
-                {result.data.data.isDemo ? (
-                  <span className="meta">رابط المصدر غير متاح للمادة التجريبية</span>
-                ) : (
-                  <ExternalLink href={result.data.data.canonicalUrl}>
-                    فتح المادة في مصدرها
-                  </ExternalLink>
-                )}
-              </div>
-            </div>
-            <p className="meta">الرصد لا يعني التحقق من صحة الخبر.</p>
           </article>
-        </>
-      )}
-      <footer className="footer">
-        <span>مدار يعرض بيانات المصدر كما وردت إلى الخدمة.</span>
-        <Link href="/prototype.html">النموذج البصري السابق · مرجع</Link>
-      </footer>
-    </main>
+        )}
+      </main>
+      <SiteFooter />
+    </>
   );
 }
