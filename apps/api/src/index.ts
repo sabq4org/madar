@@ -15,6 +15,7 @@ const app = await buildApp({
   enqueue: (id) => enqueueSource(boss, id),
   logger: true,
   networkEnabled: env.ENABLE_NETWORK_INGESTION,
+  xEnabled: env.ENABLE_X_INGESTION,
   production: env.NODE_ENV === 'production',
 });
 app.addHook('onClose', async () => {

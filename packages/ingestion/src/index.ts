@@ -33,6 +33,10 @@ export class FeedCollectionError extends Error {
 
 export interface CollectOptions {
   networkEnabled: boolean;
+  /** X sources: separate opt-in because every post read is billed by X. */
+  xEnabled?: boolean;
+  /** X API app-only Bearer token. Never log it. */
+  xBearerToken?: string;
   fixtureXml?: string;
   timeoutMs?: number;
   maxBytes?: number;
@@ -134,10 +138,15 @@ export async function collectFeed(
     );
   if (!options.networkEnabled)
     throw new FeedCollectionError('Network collection is disabled', 'network_disabled');
+  if (source.kind === 'x') return collectXTimeline(source, options);
   if (source.kind !== 'rss')
     throw new FeedCollectionError('Unsupported source kind', 'invalid_source');
 
-  const fetched = await fetchFeed(source, options);
+  const fetched = await secureGet(source.feedUrl, source.allowedHosts, options, {
+    Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9',
+    ...(source.etag ? { 'If-None-Match': source.etag } : {}),
+    ...(source.lastModified ? { 'If-Modified-Since': source.lastModified } : {}),
+  });
   if (fetched.status === 304)
     return {
       articles: [],
@@ -159,12 +168,18 @@ interface FetchResult {
   body: string;
 }
 
-async function fetchFeed(
-  source: SourceForCollection,
+/**
+ * HTTPS GET against an explicitly allowed host with DNS pinning to public
+ * addresses, no redirects, a total deadline and a response size cap.
+ */
+async function secureGet(
+  rawUrl: string,
+  allowedHosts: string[],
   options: CollectOptions,
+  extraHeaders: Record<string, string>,
 ): Promise<FetchResult> {
   const deadline = Date.now() + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const url = validateFeedUrl(source.feedUrl, source.allowedHosts);
+  const url = validateFeedUrl(rawUrl, allowedHosts);
   const lookup = options.lookup ?? dnsLookup;
   let addresses: Array<{ address: string; family: number }>;
   const host = url.hostname.replace(/^\[|\]$/g, '');
@@ -226,10 +241,8 @@ async function fetchFeed(
           servername: host,
           headers: {
             Host: url.host,
-            Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9',
             'User-Agent': 'MadarFeedCollector/1.0',
-            ...(source.etag ? { 'If-None-Match': source.etag } : {}),
-            ...(source.lastModified ? { 'If-Modified-Since': source.lastModified } : {}),
+            ...extraHeaders,
           },
           timeout: Math.max(1, deadline - Date.now()),
           rejectUnauthorized: true,
@@ -249,7 +262,16 @@ async function fetchFeed(
             return;
           }
           if (status !== 200) {
-            fail(new FeedCollectionError(`Feed returned HTTP ${status}`, 'http_error'));
+            fail(
+              new FeedCollectionError(
+                `Feed returned HTTP ${status}`,
+                status === 429
+                  ? 'rate_limited'
+                  : status === 401 || status === 403
+                    ? 'unauthorized'
+                    : 'http_error',
+              ),
+            );
             res.destroy();
             return;
           }
@@ -462,4 +484,126 @@ function child(record: Record<string, unknown>, key: string): unknown {
 function header(headers: IncomingHttpHeaders, name: string): string | null {
   const value = headers[name];
   return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
+}
+
+// ---------------------------------------------------------------------------
+// X (formerly Twitter) official API v2 — account timeline of a media outlet.
+// ---------------------------------------------------------------------------
+
+export const X_API_HOST = 'api.x.com';
+const X_USERNAME = /^[A-Za-z0-9_]{1,15}$/;
+const X_ID = /^[0-9]{1,25}$/;
+/** First read of an account takes only the latest few posts to keep billing small. */
+const X_FIRST_READ = 10;
+const X_INCREMENTAL_READ = 100;
+/** Incremental reads follow pagination so a backlog (e.g. after an outage) is not skipped; capped for cost. */
+const X_MAX_PAGES = 10;
+
+export function xProfileUrl(username: string): string {
+  return `https://x.com/${username}`;
+}
+
+interface XPost {
+  id: string;
+  text: string;
+  created_at?: string;
+  entities?: { urls?: Array<{ url?: string; expanded_url?: string }> };
+}
+
+/** Turns X API v2 posts into Madar articles. Pure; exported for tests. */
+export function normalizeXPosts(
+  posts: XPost[],
+  username: string,
+  policy: SourceForCollection['contentPolicy'],
+): NormalizedArticle[] {
+  return posts.flatMap((post): NormalizedArticle[] => {
+    if (!post || typeof post.id !== 'string' || !X_ID.test(post.id)) return [];
+    if (typeof post.text !== 'string') return [];
+    // Drop shortened t.co links from the visible text; the post URL is the canonical link.
+    const text = decodeEntities(post.text.replace(/https:\/\/t\.co\/[A-Za-z0-9]+/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) return [];
+    const title = text.length > 200 ? `${text.slice(0, 199).trimEnd()}…` : text;
+    const excerpt = policy === 'excerpt' && text.length > title.length ? text.slice(0, 600) : null;
+    const canonicalUrl = `https://x.com/${username}/status/${post.id}`;
+    const publishedAt = parseDate(post.created_at);
+    const contentHash = createHash('sha256')
+      .update(JSON.stringify({ canonicalUrl, title, excerpt }))
+      .digest('hex');
+    return [{ externalId: post.id, canonicalUrl, title, excerpt, publishedAt, contentHash }];
+  });
+}
+
+async function xGet(
+  path: string,
+  token: string,
+  options: CollectOptions,
+): Promise<Record<string, unknown>> {
+  const fetched = await secureGet(`https://${X_API_HOST}${path}`, [X_API_HOST], options, {
+    Accept: 'application/json',
+    Authorization: `Bearer ${token}`,
+  });
+  try {
+    const parsed = JSON.parse(fetched.body) as unknown;
+    const record = asRecord(parsed);
+    if (!record) throw new Error('not an object');
+    return record;
+  } catch {
+    throw new FeedCollectionError('X API returned malformed JSON', 'malformed_json');
+  }
+}
+
+async function collectXTimeline(
+  source: SourceForCollection,
+  options: CollectOptions,
+): Promise<CollectionResult> {
+  if (!options.xEnabled) throw new FeedCollectionError('X collection is disabled', 'x_disabled');
+  const token = options.xBearerToken;
+  if (!token) throw new FeedCollectionError('X bearer token is not configured', 'x_token_missing');
+  const username = source.xUsername ?? '';
+  if (!X_USERNAME.test(username))
+    throw new FeedCollectionError('X source has no valid username', 'invalid_source');
+
+  let userId = source.xUserId && X_ID.test(source.xUserId) ? source.xUserId : null;
+  if (!userId) {
+    const lookup = await xGet(`/2/users/by/username/${username}`, token, options);
+    const id = asRecord(lookup.data)?.id;
+    if (typeof id !== 'string' || !X_ID.test(id))
+      throw new FeedCollectionError('X account was not found', 'x_user_not_found');
+    userId = id;
+  }
+
+  const sinceId = source.xSinceId && X_ID.test(source.xSinceId) ? source.xSinceId : null;
+  const params = new URLSearchParams({
+    max_results: String(sinceId ? X_INCREMENTAL_READ : X_FIRST_READ),
+    exclude: 'replies,retweets',
+    'tweet.fields': 'created_at,entities',
+  });
+  if (sinceId) params.set('since_id', sinceId);
+  const posts: XPost[] = [];
+  let newest: unknown;
+  let truncated = false;
+  for (let page = 0; ; page++) {
+    const timeline = await xGet(`/2/users/${userId}/tweets?${params}`, token, options);
+    const meta = asRecord(timeline.meta);
+    if (page === 0) newest = meta?.newest_id;
+    posts.push(...(asArray(timeline.data) as XPost[]));
+    const nextToken = meta?.next_token;
+    // The first read of an account is deliberately one small page.
+    if (!sinceId || typeof nextToken !== 'string' || !nextToken) break;
+    if (page + 1 >= X_MAX_PAGES) {
+      truncated = true;
+      break;
+    }
+    params.set('pagination_token', nextToken);
+  }
+  const nextSince = typeof newest === 'string' && X_ID.test(newest) ? newest : sinceId;
+  return {
+    articles: normalizeXPosts(posts, username, source.contentPolicy),
+    etag: null,
+    lastModified: null,
+    notModified: posts.length === 0,
+    xState: { userId, sinceId: nextSince, truncated },
+  };
 }

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "سبق",
+    "homepageUrl": "https://sabq.org",
+    "feedUrl": "https://sabq.org/api/rss/articles",
+    "allowedHosts": ["sabq.org"],
+    "enabled": false,
+    "rightsStatus": "pending",
+    "contentPolicy": "metadata_only",
+    "pollIntervalSeconds": 300
+  }
+]

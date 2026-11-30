@@ -13,6 +13,8 @@
     "dev": "node --env-file-if-exists=.env --import tsx scripts/dev.ts",
     "db:migrate": "node --env-file-if-exists=.env --import tsx scripts/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
+    "sources:import": "node --env-file-if-exists=.env --import tsx scripts/sources-import.ts",
+    "source:preview": "node --env-file-if-exists=.env --import tsx scripts/source-preview.ts",
     "demo:collect": "node --env-file-if-exists=.env --import tsx scripts/collect-demo.ts",
     "db:local:start": "node scripts/local-postgres.mjs start",
     "db:local:stop": "node scripts/local-postgres.mjs stop",

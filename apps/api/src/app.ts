@@ -1,9 +1,17 @@
 import { timingSafeEqual } from 'node:crypto';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import { type ArticleRow, articleSelect, getSource, type Pool, toArticleDto } from '@madar/db';
+import {
+  type ArticleRow,
+  articleSelect,
+  getSource,
+  type Pool,
+  saveSource,
+  toArticleDto,
+} from '@madar/db';
 import Fastify from 'fastify';
 import { z } from 'zod';
+import { sourceInputSchema } from './sources.js';
 
 interface Options {
   pool: Pool;
@@ -11,54 +19,11 @@ interface Options {
   enqueue: (sourceId: string) => Promise<string | null>;
   logger?: boolean;
   networkEnabled?: boolean;
+  xEnabled?: boolean;
   production?: boolean;
 }
 const uuid = z.string().uuid();
 const cursorSchema = z.object({ t: z.string().datetime(), id: uuid });
-const httpsUrl = z
-  .string()
-  .url()
-  .max(2048)
-  .refine((value) => {
-    const u = new URL(value);
-    return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443');
-  }, 'Use HTTPS without credentials or custom port');
-const newSource = z
-  .object({
-    name: z.string().trim().min(1).max(160),
-    homepageUrl: httpsUrl,
-    feedUrl: httpsUrl,
-    allowedHosts: z
-      .array(
-        z
-          .string()
-          .regex(/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i)
-          .max(253),
-      )
-      .min(1)
-      .max(10),
-    enabled: z.boolean().default(false),
-    rightsStatus: z.enum(['pending', 'approved', 'blocked']).default('pending'),
-    rightsBasis: z.string().trim().min(20).max(2000).optional(),
-    contentPolicy: z.enum(['metadata_only', 'excerpt']).default('metadata_only'),
-    pollIntervalSeconds: z.number().int().min(60).max(86400).default(300),
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    if (!value.allowedHosts.map((h) => h.toLowerCase()).includes(new URL(value.feedUrl).hostname))
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Feed host must appear in allowedHosts',
-        path: ['allowedHosts'],
-      });
-    if (value.rightsStatus === 'approved' && !value.rightsBasis)
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Approved sources require a recorded rights basis',
-        path: ['rightsBasis'],
-      });
-  });
-
 export async function buildApp(options: Options) {
   const app = Fastify({
     logger: options.logger
@@ -87,9 +52,9 @@ export async function buildApp(options: Options) {
   app.get('/health/ready', async (_, reply) => {
     try {
       const check = await options.pool.query(
-        "SELECT 1 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_cursor_precision.sql','003_require_rights_basis.sql')",
+        "SELECT 1 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_cursor_precision.sql','003_require_rights_basis.sql','004_x_sources.sql')",
       );
-      if (check.rowCount !== 3) return reply.code(503).send({ status: 'not_ready' });
+      if (check.rowCount !== 4) return reply.code(503).send({ status: 'not_ready' });
       return { status: 'ready', database: 'ok' };
     } catch {
       return reply.code(503).send({ status: 'not_ready' });
@@ -99,7 +64,7 @@ export async function buildApp(options: Options) {
   app.get('/v1/sources', async () => ({
     data: (
       await options.pool.query(
-        `SELECT id,name,homepage_url AS "homepageUrl",kind,enabled,rights_status AS "rightsStatus" FROM sources s WHERE true ${productionFilter} ORDER BY name,id`,
+        `SELECT id,name,homepage_url AS "homepageUrl",kind,enabled,rights_status AS "rightsStatus",x_username AS "xUsername" FROM sources s WHERE true ${productionFilter} ORDER BY name,id`,
       )
     ).rows,
   }));
@@ -108,6 +73,7 @@ export async function buildApp(options: Options) {
       .object({
         limit: z.coerce.number().int().min(1).max(50).default(20),
         before: z.string().max(512).optional(),
+        source: uuid.optional(),
       })
       .strict()
       .parse(request.query);
@@ -121,10 +87,20 @@ export async function buildApp(options: Options) {
         throw new z.ZodError([{ code: 'custom', path: ['before'], message: 'Invalid cursor' }]);
       }
     }
+    const params: unknown[] = [query.limit + 1];
+    let filters = '';
+    if (query.source) {
+      params.push(query.source);
+      filters += ` AND a.source_id=$${params.length}::uuid`;
+    }
+    if (cursor) {
+      params.push(cursor.t, cursor.id);
+      filters += ` AND (a.first_seen_at,a.id)<($${params.length - 1}::timestamptz,$${params.length}::uuid)`;
+    }
     const rows = (
       await options.pool.query<ArticleRow>(
-        `${articleSelect} WHERE s.rights_status='approved' ${productionFilter} ${cursor ? 'AND (a.first_seen_at,a.id)<($2::timestamptz,$3::uuid)' : ''} ORDER BY a.first_seen_at DESC,a.id DESC LIMIT $1`,
-        cursor ? [query.limit + 1, cursor.t, cursor.id] : [query.limit + 1],
+        `${articleSelect} WHERE s.rights_status='approved' ${productionFilter}${filters} ORDER BY a.first_seen_at DESC,a.id DESC LIMIT $1`,
+        params,
       )
     ).rows;
     const data = rows.slice(0, query.limit).map(toArticleDto);
@@ -165,23 +141,17 @@ export async function buildApp(options: Options) {
         if (supplied.length !== target.length || !timingSafeEqual(supplied, target))
           return reply.code(401).send({ error: 'UNAUTHORIZED' });
       });
+      admin.get('/sources', async () => ({
+        data: (
+          await options.pool.query(
+            `SELECT s.id,s.name,s.homepage_url AS "homepageUrl",s.kind,s.enabled,s.rights_status AS "rightsStatus",s.x_username AS "xUsername",s.content_policy AS "contentPolicy",s.poll_interval_seconds AS "pollIntervalSeconds",s.last_success_at AS "lastSuccessAt",s.last_error_code AS "lastErrorCode",s.next_fetch_at AS "nextFetchAt",(SELECT count(*)::int FROM articles a WHERE a.source_id=s.id) AS "articleCount" FROM sources s ORDER BY s.name,s.id`,
+          )
+        ).rows,
+      }));
       admin.post('/sources', async (request, reply) => {
-        const input = newSource.parse(request.body);
-        const result = await options.pool.query<{ id: string }>(
-          `INSERT INTO sources(name,kind,homepage_url,feed_url,allowed_hosts,enabled,rights_status,rights_basis,content_policy,poll_interval_seconds) VALUES ($1,'rss',$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-          [
-            input.name,
-            input.homepageUrl,
-            input.feedUrl,
-            input.allowedHosts.map((h) => h.toLowerCase()),
-            input.enabled,
-            input.rightsStatus,
-            input.rightsBasis ?? null,
-            input.contentPolicy,
-            input.pollIntervalSeconds,
-          ],
-        );
-        return reply.code(201).send({ data: result.rows[0] });
+        const input = sourceInputSchema.parse(request.body);
+        const { id } = await saveSource(options.pool, input);
+        return reply.code(201).send({ data: { id } });
       });
       admin.patch('/sources/:id', async (request, reply) => {
         const { id } = z.object({ id: uuid }).parse(request.params);
@@ -219,8 +189,10 @@ export async function buildApp(options: Options) {
         if (!source) return reply.code(404).send({ error: 'SOURCE_NOT_FOUND' });
         if (!source.enabled || source.rightsStatus !== 'approved')
           return reply.code(409).send({ error: 'SOURCE_NOT_APPROVED' });
-        if (source.kind === 'rss' && !options.networkEnabled)
+        if ((source.kind === 'rss' || source.kind === 'x') && !options.networkEnabled)
           return reply.code(409).send({ error: 'NETWORK_INGESTION_DISABLED' });
+        if (source.kind === 'x' && !options.xEnabled)
+          return reply.code(409).send({ error: 'X_INGESTION_DISABLED' });
         if (source.kind === 'fixture' && options.production)
           return reply.code(409).send({ error: 'FIXTURE_DISABLED_IN_PRODUCTION' });
         const jobId = await options.enqueue(id);

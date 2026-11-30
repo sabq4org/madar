@@ -1,4 +1,4 @@
-export type SourceKind = 'rss' | 'fixture';
+export type SourceKind = 'rss' | 'fixture' | 'x';
 export type RightsStatus = 'pending' | 'approved' | 'blocked';
 export type ContentPolicy = 'metadata_only' | 'excerpt';
 
@@ -13,6 +13,10 @@ export interface SourceForCollection {
   contentPolicy: ContentPolicy;
   etag: string | null;
   lastModified: string | null;
+  /** X sources only: handle without @, resolved numeric id, newest collected post id. */
+  xUsername?: string | null;
+  xUserId?: string | null;
+  xSinceId?: string | null;
 }
 
 export interface NormalizedArticle {
@@ -29,6 +33,13 @@ export interface CollectionResult {
   etag: string | null;
   lastModified: string | null;
   notModified: boolean;
+  /** X sources only: resolved account id and newest seen post id for the next incremental read. */
+  xState?: {
+    userId: string;
+    sinceId: string | null;
+    /** True when the backlog exceeded the per-run page cap; older unread posts were skipped. */
+    truncated?: boolean;
+  };
 }
 
 export interface SourceDto {
@@ -38,12 +49,24 @@ export interface SourceDto {
   kind: SourceKind;
   enabled: boolean;
   rightsStatus: RightsStatus;
+  xUsername: string | null;
+}
+
+/** Admin-only operational view of a source. */
+export interface SourceStatusDto extends SourceDto {
+  contentPolicy: ContentPolicy;
+  pollIntervalSeconds: number;
+  lastSuccessAt: string | null;
+  lastErrorCode: string | null;
+  nextFetchAt: string;
+  articleCount: number;
 }
 
 export interface ArticleDto {
   id: string;
   sourceId: string;
   sourceName: string;
+  sourceKind: SourceKind;
   canonicalUrl: string;
   title: string;
   excerpt: string | null;

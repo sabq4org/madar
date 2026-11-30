@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ExternalLink } from '@/components/external-link';
-import { sources } from '@/lib/api';
+import { kindLabel, sources } from '@/lib/api';
 export const dynamic = 'force-dynamic';
 const rights: Record<string, string> = {
   pending: 'حالة الحقوق: قيد المراجعة',
@@ -35,7 +35,12 @@ export default async function SourcesPage() {
           {result.data.data.map((source) => (
             <article className="source" key={source.id}>
               <div>
-                <h2>{source.name}</h2>
+                <h2>
+                  {source.name}{' '}
+                  {source.kind !== 'fixture' && (
+                    <span className="kind">{kindLabel[source.kind] ?? source.kind}</span>
+                  )}
+                </h2>
                 <small>{rights[source.rightsStatus] || 'حالة الحقوق غير محددة'}</small>
               </div>
               <div className="meta">
@@ -46,6 +51,14 @@ export default async function SourcesPage() {
                   <span className="demo">مصدر تجريبي</span>
                 ) : (
                   <ExternalLink href={source.homepageUrl}>زيارة الموقع</ExternalLink>
+                )}
+                {source.kind === 'x' && source.xUsername && (
+                  <ExternalLink href={`https://x.com/${source.xUsername}`}>
+                    @{source.xUsername}
+                  </ExternalLink>
+                )}
+                {source.enabled && source.rightsStatus === 'approved' && (
+                  <Link href={`/?source=${encodeURIComponent(source.id)}`}>أخبار المصدر</Link>
                 )}
               </div>
             </article>

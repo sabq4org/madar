@@ -6,19 +6,21 @@
 
 الخدمات الثلاث مرتبطة بالمستودع نفسه، مع جذر المستودع الكامل. رغم ظهور `RAILPACK` في إعداد builder، تؤكد سجلات البناء استخدام `Dockerfile` الموجود في الجذر وتنفيذ `pnpm build`. قاعدة PostgreSQL الخارجية يحددها المستخدم، ويجب أن تكون مخصصة لمدار. لا تنسخ اتصال القاعدة المحلية أو مفاتيح التطوير إلى الإنتاج.
 
-| الإعداد                     | API                                        | Worker                              | Web                                                 |
-| -------------------------- | ------------------------------------------ | ----------------------------------- | --------------------------------------------------- |
-| Start command              | `pnpm --filter @madar/api start`           | `pnpm --filter @madar/worker start` | `node apps/web/.next/standalone/apps/web/server.js` |
-| `DATABASE_URL`             | اتصال PostgreSQL السري                     | الاتصال نفسه                         | غير مطلوب                                           |
-| `ADMIN_API_KEY`            | سر عشوائي مستقل، 32 محرفًا على الأقل         | غير مطلوب                           | غير مطلوب                                           |
-| `NODE_ENV`                 | `production` صريح                          | `production` صريح                   | `production` صريح                                   |
-| `HOST`                     | `::` لاستقبال الاتصال الداخلي عبر IPv4 وIPv6 | غير مطلوب                           | غير مستخدم بهذا الاسم                                |
-| `HOSTNAME`                 | غير مستخدم                                 | غير مستخدم                          | `::` لاستقبال اتصال فحص الجاهزية                     |
-| `API_PORT` / `PORT`        | `4100` لكليهما                             | غير مطلوب                           | `PORT=3100`                                         |
-| `API_INTERNAL_URL`         | غير مطلوب                                  | غير مطلوب                           | `http://madarapi.railway.internal:4100`             |
-| `ENABLE_NETWORK_INGESTION` | `false` صريح                               | `false` صريح                        | غير مطلوب                                           |
-| Pre-deploy                 | `pnpm db:migrate`                          | لا يوجد                              | لا يوجد                                              |
-| Healthcheck                | `/health/ready`، مهلة 120 ثانية            | لا يقدّم HTTP                         | `/`، مهلة 120 ثانية                                 |
+| الإعداد                     | API                                        | Worker                                | Web                                                 |
+| -------------------------- | ------------------------------------------ | ------------------------------------- | --------------------------------------------------- |
+| Start command              | `pnpm --filter @madar/api start`           | `pnpm --filter @madar/worker start`   | `node apps/web/.next/standalone/apps/web/server.js` |
+| `DATABASE_URL`             | اتصال PostgreSQL السري                     | الاتصال نفسه                           | غير مطلوب                                           |
+| `ADMIN_API_KEY`            | سر عشوائي مستقل، 32 محرفًا على الأقل         | غير مطلوب                             | غير مطلوب                                           |
+| `NODE_ENV`                 | `production` صريح                          | `production` صريح                     | `production` صريح                                   |
+| `HOST`                     | `::` لاستقبال الاتصال الداخلي عبر IPv4 وIPv6 | غير مطلوب                             | غير مستخدم بهذا الاسم                                |
+| `HOSTNAME`                 | غير مستخدم                                 | غير مستخدم                            | `::` لاستقبال اتصال فحص الجاهزية                     |
+| `API_PORT` / `PORT`        | `4100` لكليهما                             | غير مطلوب                             | `PORT=3100`                                         |
+| `API_INTERNAL_URL`         | غير مطلوب                                  | غير مطلوب                             | `http://madarapi.railway.internal:4100`             |
+| `ENABLE_NETWORK_INGESTION` | `false` صريح                               | `false` صريح                          | غير مطلوب                                           |
+| `ENABLE_X_INGESTION`       | `false` صريح حتى اعتماد كلفة X             | `false` صريح                          | غير مطلوب                                           |
+| `X_BEARER_TOKEN`           | غير مطلوب                                  | سر من لوحة مطوري X، في مخزن المتغيرات | غير مطلوب                                           |
+| Pre-deploy                 | `pnpm db:migrate`                          | لا يوجد                                | لا يوجد                                              |
+| Healthcheck                | `/health/ready`، مهلة 120 ثانية            | لا يقدّم HTTP                           | `/`، مهلة 120 ثانية                                 |
 
 عنوان API الداخلي أعلاه هو الاسم الحالي الذي أعادته Railway لهذا المشروع. في مشروع آخر استخدم قيمة `RAILWAY_PRIVATE_DOMAIN` لخدمة API. الربط خاص داخل البيئة؛ لا يحتاج نشر API على نطاق عام. يتوافق الإعداد مع [توثيق الشبكة الخاصة](https://docs.railway.com/networking/private-networking) و[إعداد المكتبات](https://docs.railway.com/networking/private-networking/library-configuration).
 

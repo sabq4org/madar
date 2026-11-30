@@ -21,6 +21,8 @@ await boss.work<CollectJob>(
     for (const job of jobs) {
       const result = await processSource(pool, job.data.sourceId, {
         networkEnabled: env.ENABLE_NETWORK_INGESTION,
+        xEnabled: env.ENABLE_X_INGESTION,
+        xBearerToken: env.X_BEARER_TOKEN,
         production: env.NODE_ENV === 'production',
       });
       logger.info(
@@ -40,7 +42,8 @@ async function schedule() {
       const source = await getSource(pool, id);
       if (
         !source ||
-        (source.kind === 'rss' && !env.ENABLE_NETWORK_INGESTION) ||
+        ((source.kind === 'rss' || source.kind === 'x') && !env.ENABLE_NETWORK_INGESTION) ||
+        (source.kind === 'x' && !env.ENABLE_X_INGESTION) ||
         (source.kind === 'fixture' && env.NODE_ENV === 'production')
       )
         continue;
@@ -54,7 +57,14 @@ async function schedule() {
 }
 await schedule();
 const timer = setInterval(() => void schedule(), env.WORKER_POLL_SECONDS * 1000);
-logger.info({ networkEnabled: env.ENABLE_NETWORK_INGESTION }, 'Madar worker started');
+logger.info(
+  {
+    networkEnabled: env.ENABLE_NETWORK_INGESTION,
+    xEnabled: env.ENABLE_X_INGESTION,
+    xTokenConfigured: Boolean(env.X_BEARER_TOKEN),
+  },
+  'Madar worker started',
+);
 async function stop() {
   if (stopping) return;
   stopping = true;

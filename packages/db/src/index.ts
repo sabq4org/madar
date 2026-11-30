@@ -76,7 +76,7 @@ export interface SourceRecord extends SourceForCollection {
   homepageUrl: string;
   pollIntervalSeconds: number;
 }
-const sourceColumns = `id,name,kind,homepage_url AS "homepageUrl",feed_url AS "feedUrl",allowed_hosts AS "allowedHosts",enabled,rights_status AS "rightsStatus",content_policy AS "contentPolicy",etag,last_modified AS "lastModified",poll_interval_seconds AS "pollIntervalSeconds"`;
+const sourceColumns = `id,name,kind,homepage_url AS "homepageUrl",feed_url AS "feedUrl",allowed_hosts AS "allowedHosts",enabled,rights_status AS "rightsStatus",content_policy AS "contentPolicy",etag,last_modified AS "lastModified",poll_interval_seconds AS "pollIntervalSeconds",x_username AS "xUsername",x_user_id AS "xUserId",x_since_id AS "xSinceId"`;
 export async function getSource(pool: Pool, id: string): Promise<SourceRecord | null> {
   return (
     (await pool.query<SourceRecord>(`SELECT ${sourceColumns} FROM sources WHERE id=$1`, [id]))
@@ -108,7 +108,15 @@ export async function recordCollection(
       throw new Error('SOURCE_NOT_APPROVED');
     let inserted = 0;
     let updated = 0;
-    for (const collected of result.articles) {
+    // Feeds list newest first. Store oldest first and give each new row its own
+    // millisecond so the reading order inside one batch is newest-first and stable
+    // instead of falling back to random UUID order.
+    const ordered = [...result.articles].reverse();
+    if (ordered.every((a) => a.publishedAt))
+      ordered.sort((a, b) => (a.publishedAt ?? '').localeCompare(b.publishedAt ?? ''));
+    const batchSeenAt = Date.now();
+    let newIndex = 0;
+    for (const collected of ordered) {
       const article =
         source.content_policy === 'metadata_only'
           ? {
@@ -136,7 +144,7 @@ export async function recordCollection(
       if (!existing) {
         const row = (
           await client.query<{ id: string }>(
-            'INSERT INTO articles(source_id,external_id,canonical_url,title,excerpt,published_at,content_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+            'INSERT INTO articles(source_id,external_id,canonical_url,title,excerpt,published_at,content_hash,first_seen_at,last_seen_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING id',
             [
               sourceId,
               article.externalId,
@@ -145,6 +153,7 @@ export async function recordCollection(
               article.excerpt,
               article.publishedAt,
               article.contentHash,
+              new Date(batchSeenAt + newIndex++),
             ],
           )
         ).rows[0];
@@ -170,8 +179,15 @@ export async function recordCollection(
       );
     }
     await client.query(
-      `UPDATE sources SET etag=$2,last_modified=$3,last_success_at=now(),last_error_code=NULL,next_fetch_at=now()+make_interval(secs=>poll_interval_seconds) WHERE id=$1`,
-      [sourceId, result.etag, result.lastModified],
+      `UPDATE sources SET etag=$2,last_modified=$3,last_success_at=now(),last_error_code=$6,next_fetch_at=now()+make_interval(secs=>poll_interval_seconds),x_user_id=COALESCE($4,x_user_id),x_since_id=COALESCE($5,x_since_id) WHERE id=$1`,
+      [
+        sourceId,
+        result.etag,
+        result.lastModified,
+        result.xState?.userId ?? null,
+        result.xState?.sinceId ?? null,
+        result.xState?.truncated ? 'X_BACKLOG_TRUNCATED' : null,
+      ],
     );
     await client.query(
       'INSERT INTO fetch_runs(source_id,status,started_at,discovered,inserted,updated) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -206,7 +222,7 @@ export async function recordFailure(
   });
 }
 
-export const articleSelect = `SELECT a.id,a.source_id AS "sourceId",s.name AS "sourceName",a.canonical_url AS "canonicalUrl",a.title,CASE WHEN s.content_policy='excerpt' THEN a.excerpt ELSE NULL END AS excerpt,a.published_at AS "publishedAt",a.first_seen_at AS "firstSeenAt",a.last_seen_at AS "lastSeenAt",a.revision_count AS "revisionCount",(s.kind='fixture') AS "isDemo" FROM articles a JOIN sources s ON s.id=a.source_id`;
+export const articleSelect = `SELECT a.id,a.source_id AS "sourceId",s.name AS "sourceName",s.kind AS "sourceKind",a.canonical_url AS "canonicalUrl",a.title,CASE WHEN s.content_policy='excerpt' THEN a.excerpt ELSE NULL END AS excerpt,a.published_at AS "publishedAt",a.first_seen_at AS "firstSeenAt",a.last_seen_at AS "lastSeenAt",a.revision_count AS "revisionCount",(s.kind='fixture') AS "isDemo" FROM articles a JOIN sources s ON s.id=a.source_id`;
 type ArticleRow = Omit<ArticleDto, 'publishedAt' | 'firstSeenAt' | 'lastSeenAt'> & {
   publishedAt: Date | null;
   firstSeenAt: Date;
@@ -221,6 +237,59 @@ export function toArticleDto(row: ArticleRow): ArticleDto {
   };
 }
 export type { ArticleRow };
+
+export interface SourceInput {
+  name: string;
+  kind: 'rss' | 'x';
+  homepageUrl: string;
+  feedUrl: string;
+  allowedHosts: string[];
+  xUsername: string | null;
+  enabled: boolean;
+  rightsStatus: 'pending' | 'approved' | 'blocked';
+  rightsBasis: string | null;
+  contentPolicy: 'metadata_only' | 'excerpt';
+  pollIntervalSeconds: number;
+}
+
+/**
+ * Inserts a source. With upsert=true an existing row with the same feed URL is
+ * updated in place (used by the declarative sources file importer); collection
+ * state such as etag and X since_id is preserved.
+ */
+export async function saveSource(
+  pool: Pool,
+  input: SourceInput,
+  upsert = false,
+): Promise<{ id: string; created: boolean }> {
+  const row = (
+    await pool.query<{ id: string; created: boolean }>(
+      `INSERT INTO sources(name,kind,homepage_url,feed_url,allowed_hosts,x_username,enabled,rights_status,rights_basis,content_policy,poll_interval_seconds)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       ${
+         upsert
+           ? `ON CONFLICT (feed_url) DO UPDATE SET name=EXCLUDED.name,homepage_url=EXCLUDED.homepage_url,allowed_hosts=EXCLUDED.allowed_hosts,enabled=EXCLUDED.enabled,rights_status=EXCLUDED.rights_status,rights_basis=COALESCE(EXCLUDED.rights_basis,sources.rights_basis),content_policy=EXCLUDED.content_policy,x_username=EXCLUDED.x_username,poll_interval_seconds=EXCLUDED.poll_interval_seconds WHERE sources.kind=EXCLUDED.kind`
+           : ''
+       }
+       RETURNING id,(xmax=0) AS created`,
+      [
+        input.name,
+        input.kind,
+        input.homepageUrl,
+        input.feedUrl,
+        input.allowedHosts.map((h) => h.toLowerCase()),
+        input.xUsername,
+        input.enabled,
+        input.rightsStatus,
+        input.rightsBasis,
+        input.contentPolicy,
+        input.pollIntervalSeconds,
+      ],
+    )
+  ).rows[0];
+  if (!row) throw new Error('SOURCE_KIND_CONFLICT');
+  return row;
+}
 
 export const DEMO_SOURCE_ID = '00000000-0000-4000-8000-000000000001';
 export async function seedDemo(pool: Pool): Promise<void> {
