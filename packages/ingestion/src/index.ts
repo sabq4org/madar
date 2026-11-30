@@ -496,6 +496,8 @@ const X_ID = /^[0-9]{1,25}$/;
 /** First read of an account takes only the latest few posts to keep billing small. */
 const X_FIRST_READ = 10;
 const X_INCREMENTAL_READ = 100;
+/** Incremental reads follow pagination so a backlog (e.g. after an outage) is not skipped; capped for cost. */
+const X_MAX_PAGES = 10;
 
 export function xProfileUrl(username: string): string {
   return `https://x.com/${username}`;
@@ -579,15 +581,29 @@ async function collectXTimeline(
     'tweet.fields': 'created_at,entities',
   });
   if (sinceId) params.set('since_id', sinceId);
-  const timeline = await xGet(`/2/users/${userId}/tweets?${params}`, token, options);
-  const posts = asArray(timeline.data) as XPost[];
-  const newest = asRecord(timeline.meta)?.newest_id;
+  const posts: XPost[] = [];
+  let newest: unknown;
+  let truncated = false;
+  for (let page = 0; ; page++) {
+    const timeline = await xGet(`/2/users/${userId}/tweets?${params}`, token, options);
+    const meta = asRecord(timeline.meta);
+    if (page === 0) newest = meta?.newest_id;
+    posts.push(...(asArray(timeline.data) as XPost[]));
+    const nextToken = meta?.next_token;
+    // The first read of an account is deliberately one small page.
+    if (!sinceId || typeof nextToken !== 'string' || !nextToken) break;
+    if (page + 1 >= X_MAX_PAGES) {
+      truncated = true;
+      break;
+    }
+    params.set('pagination_token', nextToken);
+  }
   const nextSince = typeof newest === 'string' && X_ID.test(newest) ? newest : sinceId;
   return {
     articles: normalizeXPosts(posts, username, source.contentPolicy),
     etag: null,
     lastModified: null,
     notModified: posts.length === 0,
-    xState: { userId, sinceId: nextSince },
+    xState: { userId, sinceId: nextSince, truncated },
   };
 }

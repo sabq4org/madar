@@ -279,7 +279,7 @@ describe('foundation against real PostgreSQL', () => {
     ).rows[0];
     expect(row).toEqual({
       kind: 'x',
-      feed_url: 'https://x.com/Outlet_News',
+      feed_url: 'https://x.com/outlet_news',
       allowed_hosts: ['api.x.com'],
       x_username: 'Outlet_News',
       poll_interval_seconds: 900,
@@ -452,5 +452,21 @@ describe('foundation against real PostgreSQL', () => {
     expect(() =>
       sourceInputSchema.parse({ kind: 'x', name: 'n', xUsername: 'ok', rightsStatus: 'approved' }),
     ).toThrow();
+    // X handles differ only in case: the import updates the same row and keeps its cursor.
+    const x1 = await saveSource(
+      pool,
+      sourceInputSchema.parse({ kind: 'x', name: 'حساب', xUsername: 'Outlet_News' }),
+      true,
+    );
+    await pool.query("UPDATE sources SET x_since_id='500' WHERE id=$1", [x1.id]);
+    const x2 = await saveSource(
+      pool,
+      sourceInputSchema.parse({ kind: 'x', name: 'حساب محدّث', xUsername: '@outlet_news' }),
+      true,
+    );
+    expect(x2).toEqual({ id: x1.id, created: false });
+    expect(
+      (await pool.query('SELECT x_username,x_since_id FROM sources WHERE id=$1', [x1.id])).rows[0],
+    ).toEqual({ x_username: 'outlet_news', x_since_id: '500' });
   });
 });

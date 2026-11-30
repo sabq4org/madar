@@ -138,7 +138,7 @@ describe('collectFeed for X sources', () => {
       request,
     });
     expect(result.articles).toHaveLength(1);
-    expect(result.xState).toEqual({ userId: '42', sinceId: '100' });
+    expect(result.xState).toEqual({ userId: '42', sinceId: '100', truncated: false });
     expect(calls.map((c) => c.path.split('?')[0])).toEqual([
       '/2/users/by/username/Outlet',
       '/2/users/42/tweets',
@@ -170,8 +170,51 @@ describe('collectFeed for X sources', () => {
     expect(result).toMatchObject({
       articles: [],
       notModified: true,
-      xState: { userId: '42', sinceId: '100' },
+      xState: { userId: '42', sinceId: '100', truncated: false },
     });
+  });
+
+  it('follows pagination on incremental reads so a backlog is not skipped, and flags the cap', async () => {
+    const pages: string[] = [];
+    const request = ((...args: unknown[]) => {
+      const opts = args[0] as { path: string };
+      const callback = args[1] as (res: EventEmitter & Record<string, unknown>) => void;
+      pages.push(opts.path);
+      const n = pages.length;
+      const fake = {
+        on() {
+          return fake;
+        },
+        end() {
+          const res = new EventEmitter() as EventEmitter & Record<string, unknown>;
+          res.statusCode = 200;
+          res.headers = {};
+          res.resume = () => {};
+          res.destroy = () => {};
+          callback(res);
+          const body = {
+            data: [{ id: String(10_000 - n), text: `منشور ${n}` }],
+            meta: { newest_id: String(10_000 - n), next_token: `t${n}` },
+          };
+          res.emit('data', Buffer.from(JSON.stringify(body)));
+          res.emit('end');
+        },
+      };
+      return fake;
+    }) as never;
+    const result = await collectFeed(xSource({ xUserId: '42', xSinceId: '100' }), {
+      networkEnabled: true,
+      xEnabled: true,
+      xBearerToken: 'test-token-value-000000',
+      lookup: publicLookup,
+      request,
+    });
+    expect(pages).toHaveLength(10);
+    expect(new URLSearchParams(pages[1].split('?')[1]).get('pagination_token')).toBe('t1');
+    expect(new URLSearchParams(pages[1].split('?')[1]).get('since_id')).toBe('100');
+    expect(result.articles).toHaveLength(10);
+    // The cursor advances to the newest post from the first page only.
+    expect(result.xState).toEqual({ userId: '42', sinceId: '9999', truncated: true });
   });
 
   it('maps X errors to stable codes', async () => {

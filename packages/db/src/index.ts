@@ -179,13 +179,14 @@ export async function recordCollection(
       );
     }
     await client.query(
-      `UPDATE sources SET etag=$2,last_modified=$3,last_success_at=now(),last_error_code=NULL,next_fetch_at=now()+make_interval(secs=>poll_interval_seconds),x_user_id=COALESCE($4,x_user_id),x_since_id=COALESCE($5,x_since_id) WHERE id=$1`,
+      `UPDATE sources SET etag=$2,last_modified=$3,last_success_at=now(),last_error_code=$6,next_fetch_at=now()+make_interval(secs=>poll_interval_seconds),x_user_id=COALESCE($4,x_user_id),x_since_id=COALESCE($5,x_since_id) WHERE id=$1`,
       [
         sourceId,
         result.etag,
         result.lastModified,
         result.xState?.userId ?? null,
         result.xState?.sinceId ?? null,
+        result.xState?.truncated ? 'X_BACKLOG_TRUNCATED' : null,
       ],
     );
     await client.query(
@@ -267,7 +268,7 @@ export async function saveSource(
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        ${
          upsert
-           ? `ON CONFLICT (feed_url) DO UPDATE SET name=EXCLUDED.name,homepage_url=EXCLUDED.homepage_url,allowed_hosts=EXCLUDED.allowed_hosts,enabled=EXCLUDED.enabled,rights_status=EXCLUDED.rights_status,rights_basis=COALESCE(EXCLUDED.rights_basis,sources.rights_basis),content_policy=EXCLUDED.content_policy,poll_interval_seconds=EXCLUDED.poll_interval_seconds WHERE sources.kind=EXCLUDED.kind`
+           ? `ON CONFLICT (feed_url) DO UPDATE SET name=EXCLUDED.name,homepage_url=EXCLUDED.homepage_url,allowed_hosts=EXCLUDED.allowed_hosts,enabled=EXCLUDED.enabled,rights_status=EXCLUDED.rights_status,rights_basis=COALESCE(EXCLUDED.rights_basis,sources.rights_basis),content_policy=EXCLUDED.content_policy,x_username=EXCLUDED.x_username,poll_interval_seconds=EXCLUDED.poll_interval_seconds WHERE sources.kind=EXCLUDED.kind`
            : ''
        }
        RETURNING id,(xmax=0) AS created`,

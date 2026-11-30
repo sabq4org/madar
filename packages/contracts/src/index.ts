@@ -34,7 +34,12 @@ export interface CollectionResult {
   lastModified: string | null;
   notModified: boolean;
   /** X sources only: resolved account id and newest seen post id for the next incremental read. */
-  xState?: { userId: string; sinceId: string | null };
+  xState?: {
+    userId: string;
+    sinceId: string | null;
+    /** True when the backlog exceeded the per-run page cap; older unread posts were skipped. */
+    truncated?: boolean;
+  };
 }
 
 export interface SourceDto {

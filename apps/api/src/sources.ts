@@ -81,12 +81,14 @@ export const sourceInputSchema = z
       pollIntervalSeconds: value.pollIntervalSeconds,
     };
     if (value.kind === 'x') {
+      // X handles are case-insensitive, so the identity URL is lowercased; the
+      // display handle keeps the casing the editor typed.
       const profile = `https://x.com/${value.xUsername}`;
       return {
         ...shared,
         kind: 'x',
         homepageUrl: value.homepageUrl ?? profile,
-        feedUrl: profile,
+        feedUrl: profile.toLowerCase(),
         allowedHosts: ['api.x.com'],
         xUsername: value.xUsername,
       };
