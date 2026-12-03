@@ -1,41 +1,49 @@
-/* Madar — Amber design system.
-   Scale from the owner's palette (main: amber-400 #E0A23A).
-   Contrast rules: never white text on amber-300/400; use amber-900 on them.
-   On light surfaces, body text is amber-900 and secondary text amber-700. */
+/* Madar — Indigo Dusk design system.
+   Scale from the owner's palette (main: indigo-300 #C7C5FF).
+   Light by design: pale surfaces, indigo accents, dark ink only for text.
+   Contrast: white text only on indigo-700+; on indigo-50..300 use indigo-800/900 or ink. */
 :root {
-  --amber-50: #fff5e8;
-  --amber-100: #ffe7c7;
-  --amber-200: #fcd090;
-  --amber-300: #e5b46c;
-  --amber-400: #e0a23a;
-  --amber-500: #b27901;
-  --amber-600: #906102;
-  --amber-700: #6f4a03;
-  --amber-800: #503400;
-  --amber-900: #332001;
-  --amber-950: #1f1400;
+  --indigo-50: #f5f5ff;
+  --indigo-100: #e9e8ff;
+  --indigo-200: #d9d8ff;
+  --indigo-300: #c7c5ff;
+  --indigo-400: #afaafe;
+  --indigo-500: #948ef7;
+  --indigo-600: #7a73e8;
+  --indigo-700: #6159d5;
+  --indigo-800: #4944b8;
+  --indigo-900: #342f97;
+  --indigo-ink: #1e1b4f;
+  --indigo-night: #13122e;
 
   /* Semantic tokens: light */
-  --bg: #fffbf5;
+  --bg: #fbfbff;
   --surface: #ffffff;
-  --surface-soft: var(--amber-50);
-  --ink: var(--amber-900);
-  --ink-soft: var(--amber-800);
-  --muted: var(--amber-700);
-  --line: var(--amber-100);
-  --line-strong: var(--amber-200);
-  --accent: var(--amber-400);
-  --accent-ink: var(--amber-900);
-  --link: var(--amber-700);
-  --link-hover: var(--amber-900);
-  --time: var(--amber-600);
-  --mast-bg: var(--amber-900);
-  --mast-ink: var(--amber-100);
-  --lead-bg: var(--amber-900);
-  --lead-ink: var(--amber-50);
-  --lead-muted: var(--amber-200);
-  --focus: var(--amber-500);
-  --shadow: 0 1px 2px rgb(51 32 1 / 6%), 0 8px 24px -12px rgb(51 32 1 / 18%);
+  --surface-soft: var(--indigo-50);
+  --ink: var(--indigo-ink);
+  --ink-soft: #3b3770;
+  --muted: #5d5a8c;
+  --line: var(--indigo-100);
+  --line-strong: var(--indigo-200);
+  --accent: var(--indigo-700);
+  --accent-soft: var(--indigo-100);
+  --accent-ink: var(--indigo-800);
+  --link: var(--indigo-800);
+  --link-hover: var(--indigo-900);
+  --time: var(--indigo-700);
+  --mast-bg: rgb(255 255 255 / 88%);
+  --mast-ink: var(--indigo-ink);
+  --wordmark: var(--indigo-800);
+  --lead-bg: linear-gradient(
+    135deg,
+    var(--indigo-50) 0%,
+    var(--indigo-100) 60%,
+    var(--indigo-200) 100%
+  );
+  --lead-ink: var(--indigo-ink);
+  --lead-muted: #4d4a80;
+  --focus: var(--indigo-600);
+  --shadow: 0 1px 2px rgb(52 47 151 / 5%), 0 10px 28px -16px rgb(52 47 151 / 22%);
 
   --radius: 14px;
   --radius-sm: 8px;
@@ -45,25 +53,27 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: var(--amber-950);
-    --surface: #2a1a01;
-    --surface-soft: var(--amber-900);
-    --ink: var(--amber-50);
-    --ink-soft: var(--amber-100);
-    --muted: var(--amber-300);
-    --line: #3d2702;
-    --line-strong: var(--amber-800);
-    --accent: var(--amber-400);
-    --accent-ink: var(--amber-900);
-    --link: var(--amber-300);
-    --link-hover: var(--amber-200);
-    --time: var(--amber-400);
-    --mast-bg: #170f00;
-    --mast-ink: var(--amber-200);
-    --lead-bg: var(--amber-800);
-    --lead-ink: var(--amber-50);
-    --lead-muted: var(--amber-200);
-    --focus: var(--amber-300);
+    --bg: var(--indigo-night);
+    --surface: #1b1a40;
+    --surface-soft: #1f1d4a;
+    --ink: var(--indigo-50);
+    --ink-soft: var(--indigo-100);
+    --muted: var(--indigo-300);
+    --line: #2a2860;
+    --line-strong: #37347a;
+    --accent: var(--indigo-400);
+    --accent-soft: rgb(175 170 254 / 16%);
+    --accent-ink: var(--indigo-200);
+    --link: var(--indigo-300);
+    --link-hover: var(--indigo-200);
+    --time: var(--indigo-400);
+    --mast-bg: rgb(19 18 46 / 88%);
+    --mast-ink: var(--indigo-100);
+    --wordmark: var(--indigo-300);
+    --lead-bg: linear-gradient(135deg, #1f1d4a 0%, #25236a 100%);
+    --lead-ink: var(--indigo-50);
+    --lead-muted: var(--indigo-200);
+    --focus: var(--indigo-400);
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 32px -16px rgb(0 0 0 / 60%);
     color-scheme: dark;
   }
@@ -110,8 +120,9 @@ p {
 /* ---------- Masthead ---------- */
 .masthead {
   background: var(--mast-bg);
+  backdrop-filter: saturate(160%) blur(10px);
   color: var(--mast-ink);
-  border-bottom: 3px solid var(--amber-400);
+  border-bottom: 1px solid var(--line-strong);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -128,12 +139,12 @@ p {
 .wordmark {
   font-family: var(--font-display), var(--font-arabic), sans-serif;
   font-weight: 900;
-  font-size: 34px;
+  font-size: 32px;
   line-height: 1.2;
-  color: var(--amber-400);
+  color: var(--wordmark);
 }
 .wordmark:hover {
-  color: var(--amber-300);
+  color: var(--accent);
 }
 .primary-nav {
   display: flex;
@@ -143,18 +154,17 @@ p {
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 15px;
-  font-weight: 500;
-  color: var(--mast-ink);
+  font-weight: 400;
+  color: var(--ink-soft);
   transition: background 0.15s;
 }
 .primary-nav a:hover {
-  background: rgb(224 162 58 / 14%);
-  color: var(--amber-50);
+  background: var(--surface-soft);
 }
 .primary-nav a[aria-current="page"] {
-  background: var(--amber-400);
-  color: var(--amber-900);
-  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 500;
 }
 
 /* ---------- Page ---------- */
@@ -174,8 +184,8 @@ p {
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  padding: 44px 0 28px;
-  border-bottom: 1px solid var(--line-strong);
+  padding: 40px 0 26px;
+  border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
 }
 .eyebrow {
@@ -183,19 +193,19 @@ p {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .hero h1 {
   font-family: var(--font-display), var(--font-arabic), sans-serif;
   font-weight: 700;
-  font-size: clamp(34px, 6vw, 52px);
+  font-size: clamp(32px, 5.5vw, 48px);
   line-height: 1.25;
   color: var(--ink);
 }
 .hero-sub {
-  margin-top: 10px;
+  margin-top: 8px;
   max-width: 560px;
   color: var(--muted);
   font-size: 16px;
@@ -209,7 +219,7 @@ p {
 .hero-stats > div {
   min-width: 112px;
   padding: 12px 16px;
-  background: var(--surface-soft);
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
 }
@@ -219,8 +229,8 @@ p {
 }
 .hero-stats dd {
   margin: 2px 0 0;
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 19px;
+  font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -229,17 +239,17 @@ p {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--amber-500);
-  box-shadow: 0 0 0 0 rgb(224 162 58 / 60%);
+  background: var(--indigo-600);
+  box-shadow: 0 0 0 0 rgb(122 115 232 / 55%);
   animation: pulse 2s infinite;
   flex-shrink: 0;
 }
 @keyframes pulse {
   70% {
-    box-shadow: 0 0 0 8px rgb(224 162 58 / 0%);
+    box-shadow: 0 0 0 8px rgb(122 115 232 / 0%);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(224 162 58 / 0%);
+    box-shadow: 0 0 0 0 rgb(122 115 232 / 0%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -265,17 +275,17 @@ p {
   background: var(--surface);
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
 }
 .chip:hover {
-  border-color: var(--amber-300);
+  border-color: var(--indigo-300);
   background: var(--surface-soft);
 }
 .chip[aria-current="page"] {
-  background: var(--amber-400);
-  border-color: var(--amber-400);
-  color: var(--amber-900);
-  font-weight: 700;
+  background: var(--accent-soft);
+  border-color: var(--indigo-300);
+  color: var(--accent-ink);
+  font-weight: 500;
 }
 
 /* ---------- Tags ---------- */
@@ -284,60 +294,44 @@ p {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 .kind-tag,
 .demo-tag {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--amber-100);
-  color: var(--amber-800);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   line-height: 1.7;
 }
 .demo-tag {
   background: transparent;
-  border: 1px dashed var(--amber-500);
+  border: 1px dashed var(--indigo-500);
   color: var(--muted);
 }
 .badge {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--amber-400);
-  color: var(--amber-900);
+  background: var(--surface);
+  border: 1px solid var(--indigo-300);
+  color: var(--accent-ink);
 }
 
 /* ---------- Lead story ---------- */
 .lead {
   position: relative;
   overflow: hidden;
-  padding: 32px;
+  padding: 30px 32px;
   border-radius: calc(var(--radius) + 6px);
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgb(224 162 58 / 28%), transparent 55%), var(--lead-bg);
+  background: var(--lead-bg);
+  border: 1px solid var(--line-strong);
   color: var(--lead-ink);
-  box-shadow: var(--shadow);
   margin-bottom: 36px;
-}
-.lead::after {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--amber-400);
-}
-.lead .source-tag {
-  color: var(--lead-ink);
-}
-.lead .kind-tag {
-  background: rgb(255 231 199 / 14%);
-  color: var(--amber-100);
 }
 .lead-meta {
   display: flex;
@@ -353,22 +347,21 @@ p {
   color: var(--lead-muted);
 }
 .lead h2 {
-  margin-top: 16px;
-  font-family: var(--font-display), var(--font-arabic), sans-serif;
-  font-weight: 700;
-  font-size: clamp(26px, 4vw, 38px);
-  line-height: 1.45;
+  margin-top: 14px;
+  font-weight: 600;
+  font-size: clamp(24px, 3.6vw, 34px);
+  line-height: 1.5;
   max-width: 900px;
 }
 .lead h2 a:hover {
-  color: var(--amber-200);
+  color: var(--link);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 8px;
-  text-decoration-color: var(--amber-400);
+  text-decoration-color: var(--indigo-400);
 }
 .lead-excerpt {
-  margin-top: 12px;
+  margin-top: 10px;
   max-width: 760px;
   color: var(--lead-muted);
   font-size: 17px;
@@ -383,7 +376,7 @@ p {
   align-items: center;
   gap: 12px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--muted);
   margin-bottom: 6px;
 }
@@ -397,7 +390,7 @@ p {
   padding: 2px 12px;
   border-radius: 999px;
   background: var(--surface-soft);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
 }
 .stream {
   list-style: none;
@@ -419,21 +412,21 @@ p {
 .row-time {
   padding-top: 3px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--time);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .row-body h3 {
   font-size: 18px;
-  font-weight: 600;
-  line-height: 1.6;
+  font-weight: 500;
+  line-height: 1.65;
   color: var(--ink);
 }
 .row-body h3 a:hover {
   color: var(--link);
   text-decoration: underline;
-  text-decoration-color: var(--amber-400);
+  text-decoration-color: var(--indigo-300);
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
@@ -454,7 +447,7 @@ p {
   gap: 4px;
   text-align: center;
   padding: 48px 24px;
-  border: 1px dashed var(--amber-300);
+  border: 1px dashed var(--indigo-300);
   border-radius: var(--radius);
   background: var(--surface-soft);
   color: var(--muted);
@@ -462,6 +455,7 @@ p {
 .state strong {
   color: var(--ink);
   font-size: 18px;
+  font-weight: 500;
 }
 .muted {
   color: var(--muted);
@@ -470,35 +464,33 @@ p {
 /* ---------- Links & buttons ---------- */
 .link {
   color: var(--link);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: var(--amber-300);
+  text-decoration-color: var(--indigo-300);
   text-underline-offset: 5px;
 }
 .link:hover {
   color: var(--link-hover);
-  text-decoration-color: var(--amber-400);
+  text-decoration-color: var(--indigo-500);
 }
 .button,
 .story-cta .link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
+  padding: 10px 22px;
   border-radius: 999px;
-  background: var(--amber-400);
-  color: var(--amber-900);
-  font-weight: 700;
+  background: var(--indigo-700);
+  color: #fff;
+  font-weight: 500;
   font-size: 15px;
   text-decoration: none;
-  transition:
-    background 0.15s,
-    transform 0.15s;
+  transition: background 0.15s;
 }
 .button:hover,
 .story-cta .link:hover {
-  background: var(--amber-300);
-  color: var(--amber-900);
+  background: var(--indigo-800);
+  color: #fff;
 }
 .story-cta .link::after {
   content: "↖";
@@ -511,7 +503,7 @@ p {
   gap: 6px;
   margin-top: 28px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--link);
 }
 .back:hover {
@@ -524,7 +516,7 @@ p {
   margin-top: 14px;
   font-family: var(--font-display), var(--font-arabic), sans-serif;
   font-weight: 700;
-  font-size: clamp(28px, 5vw, 44px);
+  font-size: clamp(28px, 4.6vw, 42px);
   line-height: 1.45;
 }
 .story-excerpt {
@@ -532,7 +524,7 @@ p {
   font-size: 19px;
   color: var(--ink-soft);
   padding-inline-start: 16px;
-  border-inline-start: 4px solid var(--amber-400);
+  border-inline-start: 3px solid var(--indigo-300);
 }
 .story-cta {
   margin-top: 24px;
@@ -542,8 +534,8 @@ p {
   grid-template-columns: repeat(3, 1fr);
   gap: 1px;
   margin: 32px 0 0;
-  background: var(--line-strong);
-  border: 1px solid var(--line-strong);
+  background: var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -558,7 +550,7 @@ p {
 .facts dd {
   margin: 2px 0 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .timeline-section {
   margin-top: 40px;
@@ -590,21 +582,20 @@ p {
   margin-top: 4px;
   border-radius: 50%;
   background: var(--surface);
-  border: 4px solid var(--amber-300);
+  border: 4px solid var(--indigo-200);
 }
 .timeline li:first-child .timeline-dot {
-  border-color: var(--amber-400);
-  background: var(--amber-400);
-  box-shadow: 0 0 0 4px var(--amber-100);
+  border-color: var(--indigo-500);
+  box-shadow: 0 0 0 4px var(--indigo-100);
 }
 .timeline-when {
   font-size: 13px;
   color: var(--time);
-  font-weight: 600;
+  font-weight: 500;
 }
 .timeline h3 {
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.6;
 }
 
@@ -640,15 +631,15 @@ p {
   height: 48px;
   flex-shrink: 0;
   border-radius: 12px;
-  background: var(--amber-900);
-  color: var(--amber-400);
+  background: var(--indigo-100);
+  color: var(--indigo-800);
   font-family: var(--font-display), var(--font-arabic), sans-serif;
-  font-weight: 900;
-  font-size: 24px;
+  font-weight: 700;
+  font-size: 22px;
 }
 .source-card h2 {
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
 }
 .source-badges {
@@ -662,19 +653,19 @@ p {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 1px 10px;
   border-radius: 999px;
   line-height: 1.8;
 }
 .pill-ok,
 .pill-live {
-  background: var(--amber-100);
-  color: var(--amber-800);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 .pill-wait {
   background: transparent;
-  border: 1px solid var(--amber-300);
+  border: 1px solid var(--indigo-300);
   color: var(--muted);
 }
 .pill-off {
@@ -696,14 +687,14 @@ p {
 /* ---------- Footer ---------- */
 .site-footer {
   margin-top: auto;
-  background: var(--mast-bg);
-  color: var(--amber-200);
-  border-top: 3px solid var(--amber-400);
+  background: var(--surface-soft);
+  color: var(--muted);
+  border-top: 1px solid var(--line-strong);
 }
 .site-footer-inner {
   max-width: var(--page);
   margin: 0 auto;
-  padding: 24px 20px;
+  padding: 22px 20px;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -712,27 +703,23 @@ p {
 .footer-mark {
   font-family: var(--font-display), var(--font-arabic), sans-serif;
   font-weight: 900;
-  font-size: 24px;
-  color: var(--amber-400);
+  font-size: 22px;
+  color: var(--wordmark);
 }
 
 /* ---------- Dark-mode details ---------- */
 @media (prefers-color-scheme: dark) {
-  .kind-tag,
-  .pill-ok,
-  .pill-live {
-    background: rgb(224 162 58 / 16%);
-    color: var(--amber-200);
-  }
-  .lead {
-    border: 1px solid var(--amber-700);
+  .badge {
+    background: transparent;
+    border-color: var(--indigo-600);
   }
   .timeline li:first-child .timeline-dot {
-    box-shadow: 0 0 0 4px rgb(224 162 58 / 20%);
+    border-color: var(--indigo-400);
+    box-shadow: 0 0 0 4px rgb(175 170 254 / 18%);
   }
   .source-initial {
-    background: var(--amber-400);
-    color: var(--amber-900);
+    background: rgb(175 170 254 / 16%);
+    color: var(--indigo-200);
   }
 }
 
@@ -754,7 +741,7 @@ p {
   .hero {
     flex-direction: column;
     align-items: stretch;
-    padding: 28px 0 20px;
+    padding: 26px 0 20px;
   }
   .hero-stats > div {
     flex: 1;
@@ -762,7 +749,6 @@ p {
   }
   .lead {
     padding: 22px 20px;
-    margin-inline: -4px;
   }
   .row {
     grid-template-columns: 1fr;
